@@ -1,0 +1,15 @@
+# Grafana Dashboards 自動配置
+# 自動載入 dashboards 目錄中的所有 JSON
+
+apiVersion: 1
+
+providers:
+  - name: 'Cloudflare Dashboards'
+    orgId: 1
+    folder: 'Cloudflare'
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards

@@ -1,0 +1,97 @@
+# Loki 配置檔 (單機版)
+# 設定 2 年 retention
+
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  grpc_listen_port: 9096
+
+common:
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2023-01-01
+      store: boltdb-shipper
+      object_store: filesystem
+      schema: v11
+      index:
+        prefix: index_
+        period: 24h
+
+# Retention 設定 (2 年)
+limits_config:
+  retention_period: 17520h  # 2 年 = 730 天 = 17520 小時
+  max_query_lookback: 17520h
+  # 允許接受舊日誌 (Cloudflare Logpush 可能會有延遲)
+  reject_old_samples: false  # 不拒絕舊樣本
+  reject_old_samples_max_age: 168h  # 允許最多 7 天前的日誌
+  # 查詢性能優化
+  max_query_series: 10000  # 增加單個查詢可以返回的最大 series 數
+  max_query_length: 721h  # 最大查詢時間範圍（30天）
+  split_queries_by_interval: 24h  # 將長時間查詢分割成小塊
+  max_concurrent_tail_requests: 100  # 最大並發 tail 請求
+  max_streams_per_user: 10000  # 每個用戶最大 streams 數
+  max_global_streams_per_user: 50000  # 全局最大 streams 數
+  max_query_parallelism: 32  # 查詢並行度
+  max_cache_freshness_per_query: 10m  # 查詢結果緩存時間
+
+# 自動清理過期資料
+compactor:
+  working_directory: /loki/compactor
+  shared_store: filesystem
+  retention_enabled: true
+  retention_delete_delay: 2h
+  retention_delete_worker_count: 150
+
+# 查詢優化
+query_range:
+  align_queries_with_step: true
+  max_retries: 5
+  cache_results: true
+  parallelise_shardable_queries: true  # 並行處理可分片的查詢
+
+# Querier 配置 - 解決 "too many outstanding requests" 錯誤
+querier:
+  max_concurrent: 2048  # 增加最大並發查詢數（默認 10）
+  query_timeout: 5m  # 查詢超時時間
+
+# Frontend Worker 配置
+frontend_worker:
+  parallelism: 32  # 並行處理查詢的 worker 數量
+
+# Ingester 配置
+ingester:
+  lifecycler:
+    address: 127.0.0.1
+    ring:
+      kvstore:
+        store: inmemory
+      replication_factor: 1
+    final_sleep: 0s
+  chunk_idle_period: 5m
+  chunk_retain_period: 30s
+  max_chunk_age: 1h
+
+# 儲存配置
+storage_config:
+  boltdb_shipper:
+    active_index_directory: /loki/boltdb-shipper-active
+    cache_location: /loki/boltdb-shipper-cache
+    shared_store: filesystem
+  filesystem:
+    directory: /loki/chunks
+
+# Table Manager (處理 retention)
+table_manager:
+  retention_deletes_enabled: true
+  retention_period: 17520h

@@ -1,0 +1,19 @@
+# Grafana Datasources 自動配置
+# 配置 Loki 作為資料來源
+
+apiVersion: 1
+
+datasources:
+  - name: Loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    isDefault: true
+    editable: false
+    jsonData:
+      maxLines: 1000
+      derivedFields:
+        # 從 log 中提取 ClientIP 作為可點擊連結
+        - name: ClientIP
+          matcherRegex: '"ClientIP":"([^"]+)"'
+          url: 'https://www.ip138.com/iplookup.php?ip=$${__value.raw}'
